@@ -81,4 +81,36 @@ public class Account {
     public Instant getCreatedAt() {
         return createdAt;
     }
+
+
+    public void credit(long amountPaise) {
+
+        if (amountPaise <= 0) {
+            throw new IllegalArgumentException(
+                    "Credit amount must be positive"
+            );
+        }
+        this.cachedBalance = Math.addExact(
+                this.cachedBalance,
+                amountPaise
+        );
+    }
+
+    public void debit(long amountPaise) {
+        if (amountPaise <= 0) {
+            throw new IllegalArgumentException(
+                    "Debit amount must be positive"
+            );
+        }
+        if (this.cachedBalance < amountPaise) {
+            throw new IllegalArgumentException(
+                    "Insufficient account balance"
+            );
+        }
+        this.cachedBalance = Math.subtractExact(
+                this.cachedBalance,
+                amountPaise
+        );
+    }
+
 }

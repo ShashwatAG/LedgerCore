@@ -74,6 +74,16 @@ public class GlobalExceptionHandler {
                 .status(status)
                 .body(error);
     }
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<ApiError> handleBadRequest(
+            IllegalArgumentException ex) {
+
+        return buildError(
+                HttpStatus.BAD_REQUEST,
+                ex.getMessage(),
+                Map.of()
+        );
+    }
 
 
 
