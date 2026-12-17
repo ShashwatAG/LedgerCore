@@ -35,6 +35,7 @@ build/
 # Environment secrets
 .env
 .env.*
+!.env.example
 
 # Local configuration
 application-local.properties
