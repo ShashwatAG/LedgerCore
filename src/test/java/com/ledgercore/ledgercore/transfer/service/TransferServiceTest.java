@@ -1,6 +1,6 @@
 
 package com.ledgercore.ledgercore.transfer.service;
-
+import com.ledgercore.ledgercore.common.exception.IdempotencyKeyConflictException;
 import com.ledgercore.ledgercore.account.entity.Account;
 import com.ledgercore.ledgercore.account.repository.AccountRepository;
 import com.ledgercore.ledgercore.common.exception.AccountNotFoundException;
@@ -172,7 +172,18 @@ class TransferServiceTest {
 
         // Create a real idempotency record.
         IdempotencyRecord record =
-                IdempotencyRecord.createForTest();
+                IdempotencyRecord.createForTest(
+                        "276e715295bac61b9d44d276ea92b48fc2a9b8a478d099a6fcaafe5a096b1857"
+                );
+
+        record.complete(
+                100L,
+                1L,
+                2L,
+                30000L,
+                70000L,
+                30000L
+        );
 
         // Simulate successful idempotency-key reservation.
         when(idempotencyRepository.insertIfAbsent(
@@ -260,7 +271,8 @@ class TransferServiceTest {
 
         when(idempotencyRepository.findById(key))
                 .thenReturn(Optional.of(
-                        IdempotencyRecord.createForTest()
+                        IdempotencyRecord.createForTest("ba8d2622c0de694d84804c42b39e4607467aa6bc4b312cf139bbe328a82314f5"
+                        )
                 ));
 
         when(accountRepository.findAllByIdsForUpdate(anyList()))
@@ -307,7 +319,9 @@ class TransferServiceTest {
 
         when(idempotencyRepository.findById(key))
                 .thenReturn(Optional.of(
-                        IdempotencyRecord.createForTest()
+                        IdempotencyRecord.createForTest(
+                                "276e715295bac61b9d44d276ea92b48fc2a9b8a478d099a6fcaafe5a096b1857"
+                        )
                 ));
 
         // Only the sender account exists.
@@ -330,5 +344,86 @@ class TransferServiceTest {
 
         verify(idempotencyRepository, never())
                 .save(any(IdempotencyRecord.class));
+    }
+    @Test
+    void shouldReturnOriginalResponseForDuplicateRequest() {
+
+        String key = "duplicate-transfer-001";
+
+        TransferRequest request =
+                new TransferRequest(1L, 2L, 30000L);
+
+        IdempotencyRecord record =
+                IdempotencyRecord.createForTest(
+                        "276e715295bac61b9d44d276ea92b48fc2a9b8a478d099a6fcaafe5a096b1857"
+                );
+
+        record.complete(
+                100L,
+                1L,
+                2L,
+                30000L,
+                70000L,
+                30000L
+        );
+
+        when(idempotencyRepository.insertIfAbsent(
+                eq(key), anyString()
+        )).thenReturn(0);
+
+        when(idempotencyRepository.findById(key))
+                .thenReturn(Optional.of(record));
+
+        TransferResponse response =
+                transferService.transfer(key, request);
+
+        assertEquals(100L, response.transactionId());
+        assertEquals(70000L, response.senderBalancePaise());
+        assertEquals(30000L, response.receiverBalancePaise());
+        assertEquals("COMPLETED", response.status());
+
+        verifyNoInteractions(
+                accountRepository,
+                transactionRepository,
+                entryRepository
+        );
+
+        verify(idempotencyRepository, never())
+                .save(any(IdempotencyRecord.class));
+    }
+
+    @Test
+    void shouldRejectSameKeyWithDifferentRequest() {
+
+        String key = "duplicate-transfer-002";
+
+        TransferRequest originalRequest =
+                new TransferRequest(1L, 2L, 30000L);
+
+        TransferRequest differentRequest =
+                new TransferRequest(1L, 2L, 50000L);
+
+        IdempotencyRecord record =
+                IdempotencyRecord.createForTest(
+                        "276e715295bac61b9d44d276ea92b48fc2a9b8a478d099a6fcaafe5a096b1857"
+                );
+
+        when(idempotencyRepository.insertIfAbsent(
+                eq(key), anyString()
+        )).thenReturn(0);
+
+        when(idempotencyRepository.findById(key))
+                .thenReturn(Optional.of(record));
+
+        assertThrows(
+                IdempotencyKeyConflictException.class,
+                () -> transferService.transfer(key, differentRequest)
+        );
+
+        verifyNoInteractions(
+                accountRepository,
+                transactionRepository,
+                entryRepository
+        );
     }
 }
