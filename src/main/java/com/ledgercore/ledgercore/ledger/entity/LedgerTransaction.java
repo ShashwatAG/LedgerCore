@@ -5,6 +5,17 @@ import java.time.Instant;
 @Entity
 @Table(name = "transactions")
 public class LedgerTransaction {
+    public LedgerTransaction(
+            String type,
+            String status,
+            String idempotencyKey,
+            String requestHash) {
+
+        this.type = type;
+        this.status = status;
+        this.idempotencyKey = idempotencyKey;
+        this.requestHash = requestHash;
+    }
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

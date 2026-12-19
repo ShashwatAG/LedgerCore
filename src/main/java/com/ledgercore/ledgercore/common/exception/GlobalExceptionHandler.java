@@ -86,5 +86,50 @@ public class GlobalExceptionHandler {
     }
 
 
+    @ExceptionHandler(InsufficientFundsException.class)
+    public ResponseEntity<ApiError> handleInsufficientFunds(
+            InsufficientFundsException ex) {
+
+        return buildError(
+                HttpStatus.UNPROCESSABLE_ENTITY,
+                ex.getMessage(),
+                Map.of()
+        );
+    }
+    @ExceptionHandler(AccountNotFoundException.class)
+    public ResponseEntity<ApiError> handleAccountNotFound(
+            AccountNotFoundException ex) {
+
+        return buildError(
+                HttpStatus.NOT_FOUND,
+                ex.getMessage(),
+                Map.of()
+        );
+    }
+
+    @ExceptionHandler(IdempotencyKeyConflictException.class)
+    public ResponseEntity<ApiError> handleIdempotencyConflict(
+            IdempotencyKeyConflictException ex) {
+
+        return buildError(
+                HttpStatus.UNPROCESSABLE_ENTITY,
+                ex.getMessage(),
+                Map.of()
+        );
+    }
+
+    @ExceptionHandler(IdempotencyInProgressException.class)
+    public ResponseEntity<ApiError> handleIdempotencyInProgress(
+            IdempotencyInProgressException ex) {
+
+        return buildError(
+                HttpStatus.CONFLICT,
+                ex.getMessage(),
+                Map.of()
+        );
+    }
+
+
+
 
 }
