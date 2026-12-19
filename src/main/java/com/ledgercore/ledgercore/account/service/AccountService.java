@@ -1,4 +1,5 @@
 package com.ledgercore.ledgercore.account.service;
+
 import com.ledgercore.ledgercore.account.entity.Account;
 import com.ledgercore.ledgercore.account.repository.AccountRepository;
 import com.ledgercore.ledgercore.account.dto.*;
@@ -6,73 +7,88 @@ import com.ledgercore.ledgercore.account.dto.*;
 import com.ledgercore.ledgercore.common.exception.AccountNotFoundException;
 import com.ledgercore.ledgercore.common.exception.AccountAlreadyExistsException;
 
+import com.ledgercore.ledgercore.user.entity.User;
+import com.ledgercore.ledgercore.user.repository.UserRepository;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Locale;
+
 @Service
 @Transactional(readOnly = true)
 public class AccountService {
-    private final AccountRepository accountRepository;
 
-    // Constructor injection
-    public AccountService(AccountRepository accountRepository) {
+    private final AccountRepository accountRepository;
+    private final UserRepository userRepository;
+
+    public AccountService(
+            AccountRepository accountRepository,
+            UserRepository userRepository) {
+
         this.accountRepository = accountRepository;
+        this.userRepository = userRepository;
     }
 
-    // Create a new account
+    // Create an account for the authenticated user.
     @Transactional
     public AccountResponse createAccount(
+            Long userId,
             CreateAccountRequest request) {
 
-        String currency =
-                request.currency().toUpperCase(Locale.ROOT);
+        User user = userRepository.findById(userId)
+                .filter(User::isEnabled)
+                .orElseThrow(() ->
+                        new AccountNotFoundException(
+                                "Authenticated user not found"
+                        )
+                );
 
-        // Check whether this owner already has
-        // an account in this currency.
-        if (accountRepository.existsByOwnerIdAndCurrency(
-                request.ownerId(), currency)) {
+        String currency = request.currency()
+                .toUpperCase(Locale.ROOT);
+
+        if (accountRepository.existsByUser_IdAndCurrency(
+                userId, currency)) {
 
             throw new AccountAlreadyExistsException(
-                    "Account already exists for this owner and currency"
+                    "Account already exists for this user and currency"
             );
         }
 
-        // Create the account
-        Account account = new Account(
-                request.ownerId(),
-                currency
-        );
+        Account account = new Account(user, currency);
 
-        // Save it to PostgreSQL
         Account savedAccount =
                 accountRepository.saveAndFlush(account);
 
         return mapToResponse(savedAccount);
     }
 
-    // Retrieve an account
-    public AccountResponse getAccount(Long accountId) {
+    // Retrieve an account only if the user owns it.
+    public AccountResponse getAccount(
+            Long userId,
+            Long accountId) {
 
         Account account = accountRepository
-                .findById(accountId)
+                .findByIdAndUser_Id(accountId, userId)
                 .orElseThrow(() ->
                         new AccountNotFoundException(
-                                "Account not found: " + accountId
+                                "Account not found"
                         )
                 );
 
         return mapToResponse(account);
     }
 
-    // Retrieve account balance
-    public BalanceResponse getBalance(Long accountId) {
+    // Retrieve balance only if the user owns the account.
+    public BalanceResponse getBalance(
+            Long userId,
+            Long accountId) {
 
         Account account = accountRepository
-                .findById(accountId)
+                .findByIdAndUser_Id(accountId, userId)
                 .orElseThrow(() ->
                         new AccountNotFoundException(
-                                "Account not found: " + accountId
+                                "Account not found"
                         )
                 );
 
@@ -83,7 +99,6 @@ public class AccountService {
         );
     }
 
-    // Convert Entity into DTO
     private AccountResponse mapToResponse(Account account) {
 
         return new AccountResponse(

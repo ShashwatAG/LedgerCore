@@ -107,6 +107,7 @@ public class GlobalExceptionHandler {
         );
     }
 
+
     @ExceptionHandler(IdempotencyKeyConflictException.class)
     public ResponseEntity<ApiError> handleIdempotencyConflict(
             IdempotencyKeyConflictException ex) {
@@ -121,6 +122,16 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(IdempotencyInProgressException.class)
     public ResponseEntity<ApiError> handleIdempotencyInProgress(
             IdempotencyInProgressException ex) {
+
+        return buildError(
+                HttpStatus.CONFLICT,
+                ex.getMessage(),
+                Map.of()
+        );
+    }
+    @ExceptionHandler(EmailAlreadyExistsException.class)
+    public ResponseEntity<ApiError> handleEmailAlreadyExists(
+            EmailAlreadyExistsException ex) {
 
         return buildError(
                 HttpStatus.CONFLICT,

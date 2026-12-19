@@ -1,5 +1,9 @@
 package com.ledgercore.ledgercore.account.entity;
+
+import com.ledgercore.ledgercore.user.entity.User;
+
 import jakarta.persistence.*;
+
 import java.time.Instant;
 
 @Entity
@@ -7,8 +11,8 @@ import java.time.Instant;
         name = "accounts",
         uniqueConstraints = {
                 @UniqueConstraint(
-                        name = "uq_account_owner_currency",
-                        columnNames = {"owner_id", "currency"}
+                        name = "uq_account_user_currency",
+                        columnNames = {"user_id", "currency"}
                 )
         }
 )
@@ -18,8 +22,16 @@ public class Account {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    // Retained for compatibility with existing accounts
+    // and the system funding account.
     @Column(name = "owner_id", nullable = false)
     private Long ownerId;
+
+    // Registered account owner.
+    // Null for legacy accounts and the system account.
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id")
+    private User user;
 
     @Column(nullable = false, length = 3)
     private String currency;
@@ -38,13 +50,28 @@ public class Account {
     )
     private Instant createdAt;
 
-    // No-argument constructor.
     protected Account() {
     }
 
-    // Constructor for creating customer accounts.
+    // Legacy constructor retained for existing records and tests.
     public Account(Long ownerId, String currency) {
         this.ownerId = ownerId;
+        this.currency = currency;
+        this.cachedBalance = 0;
+        this.user = null;
+    }
+
+    // Constructor for authenticated customer accounts.
+    public Account(User user, String currency) {
+
+        if (user == null || user.getId() == null) {
+            throw new IllegalArgumentException(
+                    "A persisted user is required"
+            );
+        }
+
+        this.user = user;
+        this.ownerId = user.getId();
         this.currency = currency;
         this.cachedBalance = 0;
     }
@@ -56,14 +83,20 @@ public class Account {
         }
     }
 
-    // Getters
-
     public Long getId() {
         return id;
     }
 
     public Long getOwnerId() {
         return ownerId;
+    }
+
+    public User getUser() {
+        return user;
+    }
+
+    public Long getUserId() {
+        return user == null ? null : user.getId();
     }
 
     public String getCurrency() {
@@ -82,7 +115,6 @@ public class Account {
         return createdAt;
     }
 
-
     public void credit(long amountPaise) {
 
         if (amountPaise <= 0) {
@@ -90,6 +122,7 @@ public class Account {
                     "Credit amount must be positive"
             );
         }
+
         this.cachedBalance = Math.addExact(
                 this.cachedBalance,
                 amountPaise
@@ -97,20 +130,22 @@ public class Account {
     }
 
     public void debit(long amountPaise) {
+
         if (amountPaise <= 0) {
             throw new IllegalArgumentException(
                     "Debit amount must be positive"
             );
         }
+
         if (this.cachedBalance < amountPaise) {
             throw new IllegalArgumentException(
                     "Insufficient account balance"
             );
         }
+
         this.cachedBalance = Math.subtractExact(
                 this.cachedBalance,
                 amountPaise
         );
     }
-
 }

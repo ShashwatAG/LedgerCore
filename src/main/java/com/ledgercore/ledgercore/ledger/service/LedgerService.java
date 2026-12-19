@@ -28,6 +28,7 @@ public class LedgerService {
     }
 
     public TransactionHistoryResponse getAccountTransactions(
+            Long userId,
             Long accountId,
             int page,
             int size) {
@@ -45,12 +46,13 @@ public class LedgerService {
             );
         }
 
-        // Verify that the account exists.
-        if (!accountRepository.existsById(accountId)) {
-            throw new AccountNotFoundException(
-                    "Account not found: " + accountId
-            );
-        }
+        // Verify account ownership.
+        accountRepository.findByIdAndUser_Id(accountId, userId)
+                .orElseThrow(() ->
+                        new AccountNotFoundException(
+                                "Account not found"
+                        )
+                );
 
         // Retrieve paginated transaction history.
         Page<TransactionHistoryItem> history =
@@ -59,7 +61,6 @@ public class LedgerService {
                         PageRequest.of(page, size)
                 );
 
-        // Convert the result into our API response.
         return new TransactionHistoryResponse(
                 history.getContent(),
                 history.getNumber(),
